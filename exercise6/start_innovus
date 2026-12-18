@@ -1,0 +1,79 @@
+write_design –innovus picorv32_wb
+# NO Module load cadence
+source /mnt/apps/prebuilt/eda/cadence-2022-23.bash
+innovus
+# Σύνδεση των pins τροφοδοσίας με τα αντίστοιχα nets
+globalNetConnect VDD -type pgpin -pin VDD -inst *
+globalNetConnect VSS -type pgpin -pin VSS -inst *
+globalNetConnect VDD -type tiehi -inst *
+globalNetConnect VSS -type tielo -inst *
+
+# Δημιουργία ακροδέκτη VDD πάνω στον εξωτερικό δακτύλιο (Metal 11)
+createPGPin VDD -net VDD -geom {Metal11 100 233.305 104 237.305}
+
+# Δημιουργία ακροδέκτη VSS πάνω στον εσωτερικό δακτύλιο (Metal 11)
+createPGPin VSS -net VSS -geom {Metal11 100 241.305 104 245.305}
+
+setPlaceMode -place_global_timing_effort high
+
+defIn /home/t/taramonl/vlsi6/genus_invs_des/genus.scan.def
+
+place_opt_design
+report_power > power.txt
+report_area > area.txt
+
+timeDesign -preCTS -reportOnly -setup //Setup διοτι δεν εμφανιζει κάτι μέσω του Gui
+#βημα 13
+reportCongestion –hotspot
+#BHMA 14
+create_route_type -name trunk_route \
+-non_default_rule clk_ndr \
+-top_preferred_layer 9 \
+-bottom_preferred_layer 8 \
+-shield_net VSS 
+
+
+create_route_type -name leaf_route \
+-top_preferred_layer 9 \
+-bottom_preferred_layer 8 \
+-shield_net VSS
+
+
+set_ccopt_property target_skew 1.0
+set_ccopt_property target_max_trans 0.04
+set_ccopt_property -route_type trunk_route -net_type trunk
+set_ccopt_property -route_type leaf_route -net_type leaf
+
+create_ccopt_clock_tree_spec –file clk.spec
+ccopt_design
+report_ccopt_clock_trees                 
+#report_ccopt_skew_groups
+#βημα 14
+report_power > power1.txt
+report_area > area1.txt
+
+timeDesign -postCTS -reportOnly -setup
+timeDesign -postCTS -reportOnly -hold
+#optDesign –postCTS αν υπάρχουν παραβιασεις
+
+#βημα 15
+report_power > power2.txt
+report_area > area2.txt
+
+timeDesign –postRoute -reportOnly -setup
+timeDesign -postRoute -reportOnly -hold
+#optDesign -postRoute -setup –hold
+## Ρύθμιση ανάλυσης OCV post-route
+#setAnalysisMode -analysisType onChipVariation -cppr both
+#ki edo mporo na kano analysis
+ecoRoute –fix_drc
+#signoff
+#setExtractRCMode -engine postRoute -effortLevel signoff -coupled true
+#extractRC
+#signoffTimeDesign -reportOnly
+
+
+
+
+
+                
